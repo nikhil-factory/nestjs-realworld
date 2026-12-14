@@ -10,7 +10,7 @@ import { EntityNotFoundFilter } from './filters/entity-not-found.filter';
 
 async function bootstrap() {
   const adapter = new FastifyAdapter();
-  adapter.getInstance().addHook('onRequest', (request: any, _reply: any, done: any) => {
+  adapter.getInstance().addHook('onRequest', (request, _reply, done) => {
     const contentLength = request.headers['content-length'];
     if (
       request.headers['content-type'] === 'application/json' &&

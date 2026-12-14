@@ -8,7 +8,10 @@ export class PrismaService
   implements OnModuleInit, OnModuleDestroy
 {
   constructor() {
-    const dbPath = (process.env.DATABASE_URL || 'file:./dev.db').replace('file:', '');
+    const dbPath = (process.env.DATABASE_URL || 'file:./dev.db').replace(
+      'file:',
+      '',
+    );
     const adapter = new PrismaBetterSqlite3({ url: `file:${dbPath}` });
     super({ adapter });
   }
