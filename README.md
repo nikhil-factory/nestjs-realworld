@@ -53,6 +53,20 @@ npm run start:dev              # starts on http://localhost:3000
 
 Swagger docs available at `http://localhost:3000/docs` after starting the server.
 
+## Continuous integration
+
+`.github/workflows/ci.yml` runs on every pull request and on pushes to `main`. Two jobs run in parallel, and each normally finishes in about a minute:
+
+- **Lint**: `npm run lint` (ESLint + Prettier)
+- **Build and smoke test**: `prisma generate`, `npm run build`, `prisma db push` against a throwaway SQLite file, then boots `npm run start:prod` and checks that `/api/tags` and `/api/articles` respond
+
+Each job has a 10-minute timeout, npm downloads are cached, and a new push cancels the in-progress run for the same branch or PR. To reproduce CI locally:
+
+```sh
+export DATABASE_URL=file:./prisma/ci.db JWT_SECRET=ci-secret
+npm ci && npm run lint
+npx prisma generate && npm run build && npx prisma db push && npm run start:prod
+```
 ## Testing
 
 ```sh
