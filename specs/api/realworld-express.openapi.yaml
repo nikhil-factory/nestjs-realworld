@@ -1,0 +1,1072 @@
+openapi: 3.1.0
+info:
+  title: Conduit API
+  description: >-
+    Conduit API. The RealWorld "Conduit" contract, restated for the Express 5
+    implementation. This document is the CI baseline: the document served by the
+    application is diffed against this file and any drift fails the build.
+    See specs/api/contract.md for the deliberate divergences from the legacy
+    NestJS document.
+  version: 1.0.0
+  contact:
+    name: RealWorld
+    url: https://realworld.io/
+    email: contact@realworld.io
+  license:
+    name: MIT Licence
+    url: https://opensource.org/licenses/MIT
+servers:
+  - url: /api
+tags:
+  - name: Articles
+  - name: Comments
+  - name: Favorites
+  - name: Profile
+  - name: Tags
+  - name: User and Authentication
+security: []
+paths:
+  /users:
+    post:
+      tags:
+        - User and Authentication
+      operationId: CreateUser
+      summary: Register a new user
+      description: Register a new user
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewUserRequest'
+      responses:
+        '200':
+          description: The registered user, with a JWT.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '400':
+          description: The email is already registered.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error400'
+        '500':
+          description: The body was missing its required key, or a unique constraint was violated.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/Error500'
+                  - $ref: '#/components/schemas/Error500Prisma'
+  /users/login:
+    post:
+      tags:
+        - User and Authentication
+      operationId: Login
+      summary: Existing user login
+      description: Login for existing user
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginUserRequest'
+      responses:
+        '200':
+          description: The user, with a fresh JWT.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '401':
+          description: The email or password is wrong. The response does not distinguish the two.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error401'
+  /user:
+    get:
+      tags:
+        - User and Authentication
+      operationId: GetCurrentUser
+      summary: Get current user
+      description: Gets the currently logged-in user
+      security:
+        - TokenAuth: []
+      responses:
+        '200':
+          description: The current user, with a JWT.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '401':
+          description: The Token header is missing, malformed, expired, or uses another scheme.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error401'
+    put:
+      tags:
+        - User and Authentication
+      operationId: UpdateCurrentUser
+      summary: Update current user
+      description: Updated user information for current user
+      security:
+        - TokenAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateUserRequest'
+      responses:
+        '200':
+          description: The updated user, with a fresh JWT.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '400':
+          description: The email is already registered by another user.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error400'
+        '401':
+          description: The Token header is missing, malformed, expired, or uses another scheme.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error401'
+  /articles:
+    get:
+      tags:
+        - Articles
+      operationId: GetArticles
+      summary: Get recent articles globally
+      description: >-
+        Get most recent articles globally. Use query parameters to filter results.
+        Auth is optional.
+      security:
+        - TokenAuth: []
+        - {}
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+        - name: author
+          in: query
+          required: false
+          description: Filter by author. Matches on a substring of the username.
+          schema:
+            type: string
+        - name: favorited
+          in: query
+          required: false
+          description: Filter by favorites of a user. Matches on a substring of the username.
+          schema:
+            type: string
+        - name: tag
+          in: query
+          required: false
+          description: Filter by tag. Exact match.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: A page of articles and the total number of matching articles.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MultipleArticlesResponse'
+    post:
+      tags:
+        - Articles
+      operationId: CreateArticle
+      summary: Create an article
+      description: Create an article. Auth is required
+      security:
+        - TokenAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewArticleRequest'
+      responses:
+        '200':
+          description: The created article.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SingleArticleResponse'
+        '400':
+          description: An article with the same title already exists.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error400'
+        '401':
+          description: The Token header is missing, malformed, expired, or uses another scheme.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error401'
+        '500':
+          description: The body was missing its required key, or tagList was omitted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error500'
+  /articles/feed:
+    get:
+      tags:
+        - Articles
+      operationId: GetArticlesFeed
+      summary: Get recent articles from users you follow
+      description: >-
+        Get most recent articles from users you follow. Use query parameters to
+        limit. Auth is required
+      security:
+        - TokenAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          description: A page of articles and the total number of matching articles.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MultipleArticlesResponse'
+        '401':
+          description: The Token header is missing, malformed, expired, or uses another scheme.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error401'
+  /articles/{slug}:
+    parameters:
+      - $ref: '#/components/parameters/Slug'
+    get:
+      tags:
+        - Articles
+      operationId: GetArticle
+      summary: Get an article
+      description: Get an article. Auth not required
+      security:
+        - TokenAuth: []
+        - {}
+      responses:
+        '200':
+          description: The article.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SingleArticleResponse'
+        '404':
+          description: No article has this slug.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error404'
+    put:
+      tags:
+        - Articles
+      operationId: UpdateArticle
+      summary: Update an article
+      description: Update an article. Auth is required
+      security:
+        - TokenAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateArticleRequest'
+      responses:
+        '200':
+          description: The updated article.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SingleArticleResponse'
+        '400':
+          description: The article belongs to another author.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error400'
+        '401':
+          description: The Token header is missing, malformed, expired, or uses another scheme.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error401'
+        '404':
+          description: No article has this slug.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error404'
+    delete:
+      tags:
+        - Articles
+      operationId: DeleteArticle
+      summary: Delete an article
+      description: >-
+        Delete an article. Auth is required. The response body is an empty
+        object, which is the legacy behavior.
+      security:
+        - TokenAuth: []
+      responses:
+        '200':
+          description: The article was deleted. The body is an empty object.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmptyObject'
+        '400':
+          description: The article belongs to another author.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error400'
+        '401':
+          description: The Token header is missing, malformed, expired, or uses another scheme.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error401'
+        '404':
+          description: No article has this slug.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error404'
+  /articles/{slug}/favorite:
+    parameters:
+      - $ref: '#/components/parameters/Slug'
+    post:
+      tags:
+        - Favorites
+      operationId: CreateArticleFavorite
+      summary: Favorite an article
+      description: >-
+        Favorite an article. Auth is required. Favoriting an article that is
+        already favorited returns the article unchanged.
+      security:
+        - TokenAuth: []
+      responses:
+        '200':
+          description: The article, with the updated favorite state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SingleArticleResponse'
+        '401':
+          description: The Token header is missing, malformed, expired, or uses another scheme.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error401'
+        '404':
+          description: No article has this slug.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error404'
+    delete:
+      tags:
+        - Favorites
+      operationId: DeleteArticleFavorite
+      summary: Unfavorite an article
+      description: >-
+        Unfavorite an article. Auth is required. Unfavoriting an article that is
+        not favorited returns the article unchanged.
+      security:
+        - TokenAuth: []
+      responses:
+        '200':
+          description: The article, with the updated favorite state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SingleArticleResponse'
+        '401':
+          description: The Token header is missing, malformed, expired, or uses another scheme.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error401'
+        '404':
+          description: No article has this slug.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error404'
+  /articles/{slug}/comments:
+    parameters:
+      - $ref: '#/components/parameters/Slug'
+    get:
+      tags:
+        - Comments
+      operationId: GetArticleComments
+      summary: Get comments for an article
+      description: Get the comments for an article. Auth is optional
+      security:
+        - TokenAuth: []
+        - {}
+      responses:
+        '200':
+          description: The comments, newest first.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MultipleCommentsResponse'
+        '404':
+          description: No article has this slug.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error404'
+    post:
+      tags:
+        - Comments
+      operationId: CreateArticleComment
+      summary: Create a comment for an article
+      description: Create a comment for an article. Auth is required
+      security:
+        - TokenAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewCommentRequest'
+      responses:
+        '200':
+          description: The created comment.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SingleCommentResponse'
+        '401':
+          description: The Token header is missing, malformed, expired, or uses another scheme.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error401'
+        '404':
+          description: No article has this slug.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error404'
+  /articles/{slug}/comments/{commentId}:
+    parameters:
+      - $ref: '#/components/parameters/Slug'
+      - name: commentId
+        in: path
+        required: true
+        description: ID of the comment to delete
+        schema:
+          type: integer
+    delete:
+      tags:
+        - Comments
+      operationId: DeleteArticleComment
+      summary: Delete a comment for an article
+      description: >-
+        Delete a comment for an article. Auth is required. The response body is
+        an empty object, which is the legacy behavior.
+      security:
+        - TokenAuth: []
+      responses:
+        '200':
+          description: The comment was deleted. The body is an empty object.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmptyObject'
+        '400':
+          description: The comment belongs to another article or another author.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error400'
+        '401':
+          description: The Token header is missing, malformed, expired, or uses another scheme.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error401'
+        '404':
+          description: No article or comment has this identifier.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error404'
+  /profiles/{username}:
+    parameters:
+      - name: username
+        in: path
+        required: true
+        description: Username of the profile to get
+        schema:
+          type: string
+    get:
+      tags:
+        - Profile
+      operationId: GetProfileByUsername
+      summary: Get a profile
+      description: Get a profile of a user of the system. Auth is optional
+      security:
+        - TokenAuth: []
+        - {}
+      responses:
+        '200':
+          description: The profile.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileResponse'
+        '404':
+          description: No user has this username.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error404'
+  /profiles/{username}/follow:
+    parameters:
+      - name: username
+        in: path
+        required: true
+        description: Username of the profile to follow or unfollow
+        schema:
+          type: string
+    post:
+      tags:
+        - Profile
+      operationId: FollowUserByUsername
+      summary: Follow a user
+      description: >-
+        Follow a user by username. Auth is required. Following an
+        already-followed user returns the profile unchanged.
+      security:
+        - TokenAuth: []
+      responses:
+        '200':
+          description: The profile, with the updated following state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileResponse'
+        '400':
+          description: A user cannot follow themselves.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error400'
+        '401':
+          description: The Token header is missing, malformed, expired, or uses another scheme.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error401'
+        '404':
+          description: No user has this username.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error404'
+    delete:
+      tags:
+        - Profile
+      operationId: UnfollowUserByUsername
+      summary: Unfollow a user
+      description: >-
+        Unfollow a user by username. Auth is required. Unfollowing a
+        not-followed user returns the profile unchanged.
+      security:
+        - TokenAuth: []
+      responses:
+        '200':
+          description: The profile, with the updated following state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileResponse'
+        '401':
+          description: The Token header is missing, malformed, expired, or uses another scheme.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error401'
+        '404':
+          description: No user has this username.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error404'
+  /tags:
+    get:
+      tags:
+        - Tags
+      operationId: GetTags
+      summary: Get tags
+      description: Get tags. Auth not required
+      security: []
+      responses:
+        '200':
+          description: Every tag name, sorted ascending.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TagsResponse'
+components:
+  securitySchemes:
+    TokenAuth:
+      type: apiKey
+      in: header
+      name: Authorization
+      description: >-
+        The JWT, prefixed with the Token scheme. For example
+        "Authorization: Token eyJhbGciOi...". The scheme match is
+        case-insensitive. Bearer is not accepted.
+  parameters:
+    Limit:
+      name: limit
+      in: query
+      required: false
+      description: >-
+        Limit number of articles returned. Defaults to 20 and is clamped to a
+        maximum of 20.
+      schema:
+        type: integer
+        default: 20
+        minimum: 0
+        maximum: 20
+    Offset:
+      name: offset
+      in: query
+      required: false
+      description: Offset/skip number of articles. Defaults to 0.
+      schema:
+        type: integer
+        default: 0
+        minimum: 0
+    Slug:
+      name: slug
+      in: path
+      required: true
+      description: Slug of the article
+      schema:
+        type: string
+  schemas:
+    User:
+      type: object
+      description: >-
+        A user without credentials. The key order on the wire is username,
+        email, bio, image.
+      required:
+        - username
+        - email
+        - bio
+        - image
+      properties:
+        username:
+          type: string
+        email:
+          type: string
+        bio:
+          type: string
+          description: An empty string when the user has not set a bio.
+        image:
+          type: string
+          description: An empty string when the user has not set an image.
+    UserWithToken:
+      type: object
+      description: >-
+        A user plus a JWT. The key order on the wire is username, email, bio,
+        image, token.
+      required:
+        - username
+        - email
+        - bio
+        - image
+        - token
+      properties:
+        username:
+          type: string
+        email:
+          type: string
+        bio:
+          type: string
+          description: An empty string when the user has not set a bio.
+        image:
+          type: string
+          description: An empty string when the user has not set an image.
+        token:
+          type: string
+          description: A JWT whose payload is { username, sub }.
+    UserResponse:
+      type: object
+      required:
+        - user
+      properties:
+        user:
+          $ref: '#/components/schemas/UserWithToken'
+    Profile:
+      type: object
+      description: >-
+        A user's public profile. The key order on the wire is username, bio,
+        image, following. Unlike User, bio and image are null when unset.
+      required:
+        - username
+        - bio
+        - image
+        - following
+      properties:
+        username:
+          type: string
+        bio:
+          type:
+            - string
+            - 'null'
+          description: Null when the user has not set a bio.
+        image:
+          type:
+            - string
+            - 'null'
+          description: Null when the user has not set an image.
+        following:
+          type: boolean
+          description: Whether the requesting user follows this user.
+    ProfileResponse:
+      type: object
+      required:
+        - profile
+      properties:
+        profile:
+          $ref: '#/components/schemas/Profile'
+    Article:
+      type: object
+      description: >-
+        An article. The key order on the wire is tagList, title, slug,
+        description, body, author, favorited, favoritesCount, createdAt,
+        updatedAt.
+      required:
+        - tagList
+        - title
+        - slug
+        - description
+        - body
+        - author
+        - favorited
+        - favoritesCount
+        - createdAt
+        - updatedAt
+      properties:
+        tagList:
+          type: array
+          description: The tag names, sorted alphabetically.
+          items:
+            type: string
+        title:
+          type: string
+        slug:
+          type: string
+        description:
+          type: string
+        body:
+          type: string
+        author:
+          $ref: '#/components/schemas/Profile'
+        favorited:
+          type: boolean
+          description: Whether the requesting user has favorited this article.
+        favoritesCount:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    SingleArticleResponse:
+      type: object
+      required:
+        - article
+      properties:
+        article:
+          $ref: '#/components/schemas/Article'
+    MultipleArticlesResponse:
+      type: object
+      required:
+        - articles
+        - articlesCount
+      properties:
+        articles:
+          type: array
+          items:
+            $ref: '#/components/schemas/Article'
+        articlesCount:
+          type: integer
+          description: >-
+            The total number of matching articles, not the number returned in
+            this page.
+    Comment:
+      type: object
+      description: >-
+        A comment. The key order on the wire is id, body, author, createdAt,
+        updatedAt.
+      required:
+        - id
+        - body
+        - author
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: integer
+        body:
+          type: string
+        author:
+          $ref: '#/components/schemas/Profile'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    SingleCommentResponse:
+      type: object
+      required:
+        - comment
+      properties:
+        comment:
+          $ref: '#/components/schemas/Comment'
+    MultipleCommentsResponse:
+      type: object
+      required:
+        - comments
+      properties:
+        comments:
+          type: array
+          items:
+            $ref: '#/components/schemas/Comment'
+    TagsResponse:
+      type: object
+      required:
+        - tags
+      properties:
+        tags:
+          type: array
+          description: Every tag name, sorted ascending.
+          items:
+            type: string
+    EmptyObject:
+      type: object
+      description: >-
+        An empty object. This is the legacy response body for both delete
+        routes.
+      properties: {}
+      additionalProperties: false
+    Error400:
+      type: object
+      description: A domain rejection.
+      required:
+        - message
+        - error
+        - statusCode
+      properties:
+        message:
+          type: string
+        error:
+          type: string
+          const: Bad Request
+        statusCode:
+          type: integer
+          const: 400
+    Error401:
+      type: object
+      description: An unauthenticated request.
+      required:
+        - message
+        - statusCode
+      properties:
+        message:
+          type: string
+          const: Unauthorized
+        statusCode:
+          type: integer
+          const: 401
+    Error404:
+      type: object
+      description: >-
+        A missing record. The message is the raw Prisma error text, which
+        contains an absolute path and a source snippet, so it is machine
+        specific and must be normalized before comparison.
+      required:
+        - statusCode
+        - message
+      properties:
+        statusCode:
+          type: integer
+          const: 404
+        message:
+          type: string
+    Error500:
+      type: object
+      description: An unhandled error.
+      required:
+        - statusCode
+        - message
+      properties:
+        statusCode:
+          type: integer
+          const: 500
+        message:
+          type: string
+    Error500Prisma:
+      type: object
+      description: A Prisma error that escaped the not-found filter.
+      required:
+        - statusCode
+        - code
+        - error
+        - message
+      properties:
+        statusCode:
+          type: integer
+          const: 500
+        code:
+          type: string
+        error:
+          type: string
+          const: Internal Server Error
+        message:
+          type: string
+    NewUser:
+      type: object
+      description: >-
+        The credentials to register. The runtime does not validate these
+        fields, so any string is accepted.
+      required:
+        - username
+        - email
+        - password
+      properties:
+        username:
+          type: string
+        email:
+          type: string
+        password:
+          type: string
+    NewUserRequest:
+      type: object
+      required:
+        - user
+      properties:
+        user:
+          $ref: '#/components/schemas/NewUser'
+    LoginUser:
+      type: object
+      required:
+        - email
+        - password
+      properties:
+        email:
+          type: string
+        password:
+          type: string
+    LoginUserRequest:
+      type: object
+      required:
+        - user
+      properties:
+        user:
+          $ref: '#/components/schemas/LoginUser'
+    UpdateUser:
+      type: object
+      description: Every field is optional. Omitted fields keep their value.
+      properties:
+        username:
+          type: string
+        email:
+          type: string
+        bio:
+          type: string
+        image:
+          type: string
+    UpdateUserRequest:
+      type: object
+      required:
+        - user
+      properties:
+        user:
+          $ref: '#/components/schemas/UpdateUser'
+    NewArticle:
+      type: object
+      description: >-
+        The article to create. tagList is required in practice: omitting it
+        makes the request fail with 500.
+      required:
+        - title
+        - description
+        - body
+        - tagList
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        body:
+          type: string
+        tagList:
+          type: array
+          items:
+            type: string
+    NewArticleRequest:
+      type: object
+      required:
+        - article
+      properties:
+        article:
+          $ref: '#/components/schemas/NewArticle'
+    UpdateArticle:
+      type: object
+      description: Every field is optional. Omitted fields keep their value.
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        body:
+          type: string
+    UpdateArticleRequest:
+      type: object
+      required:
+        - article
+      properties:
+        article:
+          $ref: '#/components/schemas/UpdateArticle'
+    NewComment:
+      type: object
+      required:
+        - body
+      properties:
+        body:
+          type: string
+    NewCommentRequest:
+      type: object
+      required:
+        - comment
+      properties:
+        comment:
+          $ref: '#/components/schemas/NewComment'

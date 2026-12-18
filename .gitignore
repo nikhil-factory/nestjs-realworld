@@ -31,3 +31,7 @@ lerna-debug.log*
 *.db
 
 /src/generated/prisma
+
+# Fleet run artifacts and slice worktrees
+/.fleet
+/.worktrees

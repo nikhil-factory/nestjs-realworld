@@ -1,0 +1,807 @@
+{
+  "version": 1,
+  "status": "verified",
+  "generatedFrom": "2ae16c5",
+  "verifiedBy": "source review plus live capture against the running NestJS app on 2026-12-18",
+  "verificationMethod": "The legacy app was booted on SQLite (DATABASE_URL=file:./prisma/dev.db) and every route was exercised with curl. The observed status codes, key sets, key order, and error bodies in this document are what the running app returned.",
+  "basePath": "/api",
+  "docsPath": "/api",
+  "openApiJsonPath": "/api-json",
+  "routeCount": 19,
+  "pathCount": 12,
+  "authScheme": {
+    "runtime": {
+      "type": "apiKey",
+      "name": "Authorization",
+      "in": "header",
+      "scheme": "Token",
+      "example": "Authorization: Token <jwt>",
+      "caseInsensitive": true,
+      "note": "The scheme match is case-insensitive. 'token <jwt>' authenticates. 'Bearer <jwt>' does NOT."
+    },
+    "legacyDocumentedScheme": {
+      "type": "http",
+      "scheme": "bearer",
+      "note": "The legacy OpenAPI document declared http/bearer because main.ts called addBearerAuth(). The runtime never used Bearer. The target contract corrects the document to match the runtime. This is the only intentional divergence between the legacy served document and the target document, and it changes documentation, not behavior."
+    },
+    "jwt": {
+      "algorithm": "HS256",
+      "secretEnvVar": "JWT_SECRET",
+      "payload": { "username": "string", "sub": "number" },
+      "claims": ["iat", "exp"],
+      "defaultExpirySeconds": 86400
+    }
+  },
+  "schemas": {
+    "User": {
+      "type": "object",
+      "properties": {
+        "username": { "type": "string" },
+        "email": { "type": "string" },
+        "bio": { "type": "string" },
+        "image": { "type": "string" }
+      },
+      "required": ["username", "email", "bio", "image"],
+      "keyOrder": ["username", "email", "bio", "image"]
+    },
+    "UserWithToken": {
+      "type": "object",
+      "properties": {
+        "username": { "type": "string" },
+        "email": { "type": "string" },
+        "bio": { "type": "string" },
+        "image": { "type": "string" },
+        "token": { "type": "string" }
+      },
+      "required": ["username", "email", "bio", "image", "token"],
+      "keyOrder": ["username", "email", "bio", "image", "token"],
+      "notes": [
+        "bio and image are empty strings when unset, never null.",
+        "The key order is username, email, bio, image, token. The class declares email first, but the properties are created on first assignment, so username is first on the wire."
+      ]
+    },
+    "UserResponse": {
+      "type": "object",
+      "properties": { "user": { "$ref": "#/schemas/UserWithToken" } },
+      "required": ["user"],
+      "keyOrder": ["user"]
+    },
+    "Profile": {
+      "type": "object",
+      "properties": {
+        "username": { "type": "string" },
+        "bio": { "type": ["string", "null"] },
+        "image": { "type": ["string", "null"] },
+        "following": { "type": "boolean" }
+      },
+      "required": ["username", "bio", "image", "following"],
+      "keyOrder": ["username", "bio", "image", "following"],
+      "notes": ["bio and image are null when unset. This differs from User, which uses empty strings."]
+    },
+    "ProfileResponse": {
+      "type": "object",
+      "properties": { "profile": { "$ref": "#/schemas/Profile" } },
+      "required": ["profile"],
+      "keyOrder": ["profile"]
+    },
+    "Article": {
+      "type": "object",
+      "properties": {
+        "tagList": { "type": "array", "items": { "type": "string" } },
+        "title": { "type": "string" },
+        "slug": { "type": "string" },
+        "description": { "type": "string" },
+        "body": { "type": "string" },
+        "author": { "$ref": "#/schemas/Profile" },
+        "favorited": { "type": "boolean" },
+        "favoritesCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "tagList",
+        "title",
+        "slug",
+        "description",
+        "body",
+        "author",
+        "favorited",
+        "favoritesCount",
+        "createdAt",
+        "updatedAt"
+      ],
+      "keyOrder": [
+        "tagList",
+        "title",
+        "slug",
+        "description",
+        "body",
+        "author",
+        "favorited",
+        "favoritesCount",
+        "createdAt",
+        "updatedAt"
+      ],
+      "notes": [
+        "tagList is first on the wire because it is the only property with a class initializer.",
+        "tagList is sorted alphabetically, not in creation order."
+      ]
+    },
+    "SingleArticleResponse": {
+      "type": "object",
+      "properties": { "article": { "$ref": "#/schemas/Article" } },
+      "required": ["article"],
+      "keyOrder": ["article"]
+    },
+    "MultipleArticlesResponse": {
+      "type": "object",
+      "properties": {
+        "articles": { "type": "array", "items": { "$ref": "#/schemas/Article" } },
+        "articlesCount": { "type": "integer" }
+      },
+      "required": ["articles", "articlesCount"],
+      "keyOrder": ["articles", "articlesCount"],
+      "notes": ["articlesCount is the total number of matching articles, not the size of this page."]
+    },
+    "Comment": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "integer" },
+        "body": { "type": "string" },
+        "author": { "$ref": "#/schemas/Profile" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "body", "author", "createdAt", "updatedAt"],
+      "keyOrder": ["id", "body", "author", "createdAt", "updatedAt"]
+    },
+    "SingleCommentResponse": {
+      "type": "object",
+      "properties": { "comment": { "$ref": "#/schemas/Comment" } },
+      "required": ["comment"],
+      "keyOrder": ["comment"]
+    },
+    "MultipleCommentsResponse": {
+      "type": "object",
+      "properties": { "comments": { "type": "array", "items": { "$ref": "#/schemas/Comment" } } },
+      "required": ["comments"],
+      "keyOrder": ["comments"]
+    },
+    "TagsResponse": {
+      "type": "object",
+      "properties": { "tags": { "type": "array", "items": { "type": "string" } } },
+      "required": ["tags"],
+      "keyOrder": ["tags"]
+    },
+    "Error400Domain": {
+      "type": "object",
+      "properties": {
+        "message": { "type": "string" },
+        "error": { "type": "string" },
+        "statusCode": { "type": "integer" }
+      },
+      "required": ["message", "error", "statusCode"],
+      "keyOrder": ["message", "error", "statusCode"],
+      "notes": ["error is always the literal string 'Bad Request'."]
+    },
+    "Error401": {
+      "type": "object",
+      "properties": {
+        "message": { "type": "string" },
+        "statusCode": { "type": "integer" }
+      },
+      "required": ["message", "statusCode"],
+      "keyOrder": ["message", "statusCode"],
+      "notes": ["message is always the literal string 'Unauthorized'. There is no 'error' key."]
+    },
+    "Error404": {
+      "type": "object",
+      "properties": {
+        "statusCode": { "type": "integer" },
+        "message": { "type": "string" }
+      },
+      "required": ["statusCode", "message"],
+      "keyOrder": ["statusCode", "message"],
+      "notes": [
+        "The message is the raw Prisma P2025 error text.",
+        "It contains an absolute filesystem path and a source-code snippet, so it is machine-specific and must be normalized before any golden comparison."
+      ]
+    },
+    "Error500Generic": {
+      "type": "object",
+      "properties": {
+        "statusCode": { "type": "integer" },
+        "message": { "type": "string" }
+      },
+      "required": ["statusCode", "message"],
+      "keyOrder": ["statusCode", "message"],
+      "notes": ["message is the literal string 'Internal server error' for an unhandled TypeError."]
+    },
+    "Error500Prisma": {
+      "type": "object",
+      "properties": {
+        "statusCode": { "type": "integer" },
+        "code": { "type": "string" },
+        "error": { "type": "string" },
+        "message": { "type": "string" }
+      },
+      "required": ["statusCode", "code", "error", "message"],
+      "keyOrder": ["statusCode", "code", "error", "message"],
+      "notes": [
+        "Returned when a Prisma known request error other than P2025 escapes the not-found filter, for example a unique constraint violation with code P2002.",
+        "error is the literal string 'Internal Server Error'."
+      ]
+    }
+  },
+  "requestSchemas": {
+    "NewUserRequest": {
+      "type": "object",
+      "properties": {
+        "user": {
+          "type": "object",
+          "properties": {
+            "username": { "type": "string" },
+            "email": { "type": "string" },
+            "password": { "type": "string" }
+          },
+          "required": ["username", "email", "password"]
+        }
+      },
+      "required": ["user"]
+    },
+    "LoginUserRequest": {
+      "type": "object",
+      "properties": {
+        "user": {
+          "type": "object",
+          "properties": {
+            "email": { "type": "string" },
+            "password": { "type": "string" }
+          },
+          "required": ["email", "password"]
+        }
+      },
+      "required": ["user"]
+    },
+    "UpdateUserRequest": {
+      "type": "object",
+      "properties": {
+        "user": {
+          "type": "object",
+          "properties": {
+            "username": { "type": "string" },
+            "email": { "type": "string" },
+            "bio": { "type": "string" },
+            "image": { "type": "string" }
+          },
+          "required": []
+        }
+      },
+      "required": ["user"]
+    },
+    "NewArticleRequest": {
+      "type": "object",
+      "properties": {
+        "article": {
+          "type": "object",
+          "properties": {
+            "title": { "type": "string" },
+            "description": { "type": "string" },
+            "body": { "type": "string" },
+            "tagList": { "type": "array", "items": { "type": "string" } }
+          },
+          "required": ["title", "description", "body", "tagList"]
+        }
+      },
+      "required": ["article"],
+      "notes": ["tagList is required in practice. Omitting it throws 'dto.tagList is not iterable' and returns 500."]
+    },
+    "UpdateArticleRequest": {
+      "type": "object",
+      "properties": {
+        "article": {
+          "type": "object",
+          "properties": {
+            "title": { "type": "string" },
+            "description": { "type": "string" },
+            "body": { "type": "string" }
+          },
+          "required": []
+        }
+      },
+      "required": ["article"]
+    },
+    "NewCommentRequest": {
+      "type": "object",
+      "properties": {
+        "comment": {
+          "type": "object",
+          "properties": { "body": { "type": "string" } },
+          "required": ["body"]
+        }
+      },
+      "required": ["comment"]
+    }
+  },
+  "routes": [
+    {
+      "id": "R01",
+      "operationId": "CreateUser",
+      "method": "POST",
+      "path": "/api/users",
+      "auth": "none",
+      "successStatus": 200,
+      "request": { "body": "NewUserRequest", "query": {}, "params": {} },
+      "response": { "schema": "UserResponse" },
+      "errors": [
+        { "status": 400, "schema": "Error400Domain", "message": "This email is already used" },
+        { "status": 500, "schema": "Error500Generic", "message": "Internal server error" },
+        { "status": 500, "schema": "Error500Prisma", "message": "Prisma error text" }
+      ],
+      "quirks": ["Q13", "Q14", "Q16"],
+      "legacySource": "src/users/users.controller.ts:30, src/users/users.service.ts"
+    },
+    {
+      "id": "R02",
+      "operationId": "Login",
+      "method": "POST",
+      "path": "/api/users/login",
+      "auth": "none",
+      "successStatus": 200,
+      "request": { "body": "LoginUserRequest", "query": {}, "params": {} },
+      "response": { "schema": "UserResponse" },
+      "errors": [
+        { "status": 401, "schema": "Error401", "message": "Unauthorized" },
+        { "status": 500, "schema": "Error500Generic", "message": "Internal server error" }
+      ],
+      "quirks": ["Q13", "Q14", "Q22"],
+      "legacySource": "src/users/users.controller.ts:50, src/auth/auth.service.ts"
+    },
+    {
+      "id": "R03",
+      "operationId": "GetCurrentUser",
+      "method": "GET",
+      "path": "/api/user",
+      "auth": "required",
+      "successStatus": 200,
+      "request": { "body": null, "query": {}, "params": {} },
+      "response": { "schema": "UserResponse" },
+      "errors": [{ "status": 401, "schema": "Error401", "message": "Unauthorized" }],
+      "quirks": ["Q18"],
+      "legacySource": "src/user/user.controller.ts:30"
+    },
+    {
+      "id": "R04",
+      "operationId": "UpdateCurrentUser",
+      "method": "PUT",
+      "path": "/api/user",
+      "auth": "required",
+      "successStatus": 200,
+      "request": { "body": "UpdateUserRequest", "query": {}, "params": {} },
+      "response": { "schema": "UserResponse" },
+      "errors": [
+        { "status": 400, "schema": "Error400Domain", "message": "This email is already used" },
+        { "status": 401, "schema": "Error401", "message": "Unauthorized" }
+      ],
+      "quirks": ["Q13", "Q21"],
+      "legacySource": "src/user/user.controller.ts:43, src/user/user.service.ts"
+    },
+    {
+      "id": "R05",
+      "operationId": "GetArticles",
+      "method": "GET",
+      "path": "/api/articles",
+      "auth": "optional",
+      "successStatus": 200,
+      "request": {
+        "body": null,
+        "query": {
+          "limit": { "type": "integer", "default": 20, "minimum": 0, "maximum": 20 },
+          "offset": { "type": "integer", "default": 0 },
+          "author": { "type": "string", "match": "substring", "required": false },
+          "favorited": { "type": "string", "match": "substring", "required": false },
+          "tag": { "type": "string", "match": "exact", "required": false }
+        },
+        "params": {}
+      },
+      "response": { "schema": "MultipleArticlesResponse" },
+      "errors": [],
+      "quirks": ["Q09", "Q10", "Q11", "Q12"],
+      "legacySource": "src/articles/articles.controller.ts:46, src/articles/articles.service.ts"
+    },
+    {
+      "id": "R06",
+      "operationId": "GetArticlesFeed",
+      "method": "GET",
+      "path": "/api/articles/feed",
+      "auth": "required",
+      "successStatus": 200,
+      "request": {
+        "body": null,
+        "query": {
+          "limit": { "type": "integer", "default": 20, "minimum": 0, "maximum": 20 },
+          "offset": { "type": "integer", "default": 0 }
+        },
+        "params": {}
+      },
+      "response": { "schema": "MultipleArticlesResponse" },
+      "errors": [{ "status": 401, "schema": "Error401", "message": "Unauthorized" }],
+      "quirks": ["Q09", "Q10", "Q12"],
+      "legacySource": "src/articles/articles.controller.ts:65, src/articles/articles.service.ts"
+    },
+    {
+      "id": "R07",
+      "operationId": "GetArticle",
+      "method": "GET",
+      "path": "/api/articles/{slug}",
+      "auth": "optional",
+      "successStatus": 200,
+      "request": { "body": null, "query": {}, "params": { "slug": "string" } },
+      "response": { "schema": "SingleArticleResponse" },
+      "errors": [{ "status": 404, "schema": "Error404", "message": "Prisma P2025 text" }],
+      "quirks": ["Q17", "Q20"],
+      "legacySource": "src/articles/articles.controller.ts:82, src/articles/articles.service.ts"
+    },
+    {
+      "id": "R08",
+      "operationId": "CreateArticle",
+      "method": "POST",
+      "path": "/api/articles",
+      "auth": "required",
+      "successStatus": 200,
+      "request": { "body": "NewArticleRequest", "query": {}, "params": {} },
+      "response": { "schema": "SingleArticleResponse" },
+      "errors": [
+        { "status": 400, "schema": "Error400Domain", "message": "Article with same title already exist" },
+        { "status": 401, "schema": "Error401", "message": "Unauthorized" },
+        { "status": 500, "schema": "Error500Generic", "message": "Internal server error" }
+      ],
+      "quirks": ["Q03", "Q13", "Q15"],
+      "legacySource": "src/articles/articles.controller.ts:100, src/articles/articles.service.ts"
+    },
+    {
+      "id": "R09",
+      "operationId": "UpdateArticle",
+      "method": "PUT",
+      "path": "/api/articles/{slug}",
+      "auth": "required",
+      "successStatus": 200,
+      "request": { "body": "UpdateArticleRequest", "query": {}, "params": { "slug": "string" } },
+      "response": { "schema": "SingleArticleResponse" },
+      "errors": [
+        { "status": 400, "schema": "Error400Domain", "message": "You cannot edit article from other authors" },
+        { "status": 401, "schema": "Error401", "message": "Unauthorized" },
+        { "status": 404, "schema": "Error404", "message": "Prisma P2025 text" }
+      ],
+      "quirks": ["Q13"],
+      "legacySource": "src/articles/articles.controller.ts:121, src/articles/articles.service.ts"
+    },
+    {
+      "id": "R10",
+      "operationId": "DeleteArticle",
+      "method": "DELETE",
+      "path": "/api/articles/{slug}",
+      "auth": "required",
+      "successStatus": 200,
+      "request": { "body": null, "query": {}, "params": { "slug": "string" } },
+      "response": { "schema": "EmptyObject", "body": {} },
+      "errors": [
+        { "status": 400, "schema": "Error400Domain", "message": "You cannot edit article from other authors" },
+        { "status": 401, "schema": "Error401", "message": "Unauthorized" },
+        { "status": 404, "schema": "Error404", "message": "Prisma P2025 text" }
+      ],
+      "quirks": ["Q01", "Q04"],
+      "legacySource": "src/articles/articles.controller.ts:150, src/articles/articles.service.ts"
+    },
+    {
+      "id": "R11",
+      "operationId": "CreateArticleFavorite",
+      "method": "POST",
+      "path": "/api/articles/{slug}/favorite",
+      "auth": "required",
+      "successStatus": 200,
+      "request": { "body": null, "query": {}, "params": { "slug": "string" } },
+      "response": { "schema": "SingleArticleResponse" },
+      "errors": [
+        { "status": 401, "schema": "Error401", "message": "Unauthorized" },
+        { "status": 404, "schema": "Error404", "message": "Prisma P2025 text" }
+      ],
+      "quirks": ["Q03", "Q19"],
+      "legacySource": "src/articles/articles.controller.ts:164, src/articles/articles.service.ts"
+    },
+    {
+      "id": "R12",
+      "operationId": "DeleteArticleFavorite",
+      "method": "DELETE",
+      "path": "/api/articles/{slug}/favorite",
+      "auth": "required",
+      "successStatus": 200,
+      "request": { "body": null, "query": {}, "params": { "slug": "string" } },
+      "response": { "schema": "SingleArticleResponse" },
+      "errors": [
+        { "status": 401, "schema": "Error401", "message": "Unauthorized" },
+        { "status": 404, "schema": "Error404", "message": "Prisma P2025 text" }
+      ],
+      "quirks": ["Q19"],
+      "legacySource": "src/articles/articles.controller.ts:188, src/articles/articles.service.ts"
+    },
+    {
+      "id": "R13",
+      "operationId": "GetArticleComments",
+      "method": "GET",
+      "path": "/api/articles/{slug}/comments",
+      "auth": "optional",
+      "successStatus": 200,
+      "request": { "body": null, "query": {}, "params": { "slug": "string" } },
+      "response": { "schema": "MultipleCommentsResponse" },
+      "errors": [{ "status": 404, "schema": "Error404", "message": "Prisma P2025 text" }],
+      "quirks": ["Q12", "Q17", "Q20"],
+      "legacySource": "src/articles/comments/comments.controller.ts:41, src/articles/comments/comments.service.ts"
+    },
+    {
+      "id": "R14",
+      "operationId": "CreateArticleComment",
+      "method": "POST",
+      "path": "/api/articles/{slug}/comments",
+      "auth": "required",
+      "successStatus": 200,
+      "request": { "body": "NewCommentRequest", "query": {}, "params": { "slug": "string" } },
+      "response": { "schema": "SingleCommentResponse" },
+      "errors": [
+        { "status": 401, "schema": "Error401", "message": "Unauthorized" },
+        { "status": 404, "schema": "Error404", "message": "Prisma P2025 text" },
+        { "status": 500, "schema": "Error500Generic", "message": "Internal server error" }
+      ],
+      "quirks": ["Q03", "Q13"],
+      "legacySource": "src/articles/comments/comments.controller.ts:61, src/articles/comments/comments.service.ts"
+    },
+    {
+      "id": "R15",
+      "operationId": "DeleteArticleComment",
+      "method": "DELETE",
+      "path": "/api/articles/{slug}/comments/{commentId}",
+      "auth": "required",
+      "successStatus": 200,
+      "request": {
+        "body": null,
+        "query": {},
+        "params": { "slug": "string", "commentId": "integer" }
+      },
+      "response": { "schema": "EmptyObject", "body": {} },
+      "errors": [
+        { "status": 400, "schema": "Error400Domain", "message": "Comment not found" },
+        { "status": 400, "schema": "Error400Domain", "message": "You cannot delete comment of different user" },
+        { "status": 401, "schema": "Error401", "message": "Unauthorized" },
+        { "status": 404, "schema": "Error404", "message": "Prisma P2025 text" }
+      ],
+      "quirks": ["Q02", "Q04"],
+      "legacySource": "src/articles/comments/comments.controller.ts:93, src/articles/comments/comments.service.ts"
+    },
+    {
+      "id": "R16",
+      "operationId": "GetProfileByUsername",
+      "method": "GET",
+      "path": "/api/profiles/{username}",
+      "auth": "optional",
+      "successStatus": 200,
+      "request": { "body": null, "query": {}, "params": { "username": "string" } },
+      "response": { "schema": "ProfileResponse" },
+      "errors": [{ "status": 404, "schema": "Error404", "message": "Prisma P2025 text" }],
+      "quirks": ["Q05", "Q17", "Q20"],
+      "legacySource": "src/profiles/profiles.controller.ts:34, src/profiles/profiles.service.ts"
+    },
+    {
+      "id": "R17",
+      "operationId": "FollowUserByUsername",
+      "method": "POST",
+      "path": "/api/profiles/{username}/follow",
+      "auth": "required",
+      "successStatus": 200,
+      "request": { "body": null, "query": {}, "params": { "username": "string" } },
+      "response": { "schema": "ProfileResponse" },
+      "errors": [
+        { "status": 400, "schema": "Error400Domain", "message": "Cannot follow yourself" },
+        { "status": 401, "schema": "Error401", "message": "Unauthorized" },
+        { "status": 404, "schema": "Error404", "message": "Prisma P2025 text" }
+      ],
+      "quirks": ["Q03", "Q19"],
+      "legacySource": "src/profiles/profiles.controller.ts:54, src/profiles/profiles.service.ts"
+    },
+    {
+      "id": "R18",
+      "operationId": "UnfollowUserByUsername",
+      "method": "DELETE",
+      "path": "/api/profiles/{username}/follow",
+      "auth": "required",
+      "successStatus": 200,
+      "request": { "body": null, "query": {}, "params": { "username": "string" } },
+      "response": { "schema": "ProfileResponse" },
+      "errors": [
+        { "status": 401, "schema": "Error401", "message": "Unauthorized" },
+        { "status": 404, "schema": "Error404", "message": "Prisma P2025 text" }
+      ],
+      "quirks": ["Q19"],
+      "legacySource": "src/profiles/profiles.controller.ts:77, src/profiles/profiles.service.ts"
+    },
+    {
+      "id": "R19",
+      "operationId": "GetTags",
+      "method": "GET",
+      "path": "/api/tags",
+      "auth": "none",
+      "successStatus": 200,
+      "request": { "body": null, "query": {}, "params": {} },
+      "response": { "schema": "TagsResponse" },
+      "errors": [],
+      "quirks": ["Q12"],
+      "legacySource": "src/tags/tags.controller.ts:16, src/tags/tags.service.ts"
+    }
+  ],
+  "quirks": [
+    {
+      "id": "Q01",
+      "route": "R10",
+      "behavior": "DELETE /api/articles/{slug} returns 200 with the body {}. The response has no 'article' key at all.",
+      "why": "ArticlesService.delete calls prisma.article.delete() without returning it, so the controller wraps undefined.",
+      "severity": "contract-breaking"
+    },
+    {
+      "id": "Q02",
+      "route": "R15",
+      "behavior": "DELETE /api/articles/{slug}/comments/{commentId} returns 200 with the body {}. There is no 'comment' key.",
+      "why": "CommentsService.delete awaits the delete and returns nothing.",
+      "severity": "contract-breaking"
+    },
+    {
+      "id": "Q03",
+      "route": "R08,R11,R14,R17,R01,R02",
+      "behavior": "Every create route returns 200, not 201.",
+      "why": "@HttpCode(200) on each create handler.",
+      "severity": "contract-breaking"
+    },
+    {
+      "id": "Q04",
+      "route": "R10,R12,R15,R18",
+      "behavior": "Every delete route returns 200, not 204.",
+      "why": "NestJS defaults to 200 for DELETE when @HttpCode is absent.",
+      "severity": "contract-breaking"
+    },
+    {
+      "id": "Q05",
+      "route": "R03,R04,R16",
+      "behavior": "User.bio and User.image are empty strings when unset. Profile.bio and Profile.image are null when unset. The same underlying column produces two different JSON representations.",
+      "why": "UserDTO.map coalesces with '|| \"\"'. ProfileDTO.map copies the raw nullable column.",
+      "severity": "contract-breaking"
+    },
+    {
+      "id": "Q06",
+      "route": "R05,R07,R08,R09,R11,R12",
+      "behavior": "Article.tagList is sorted alphabetically. Input [\"zeta\",\"alpha\"] is returned as [\"alpha\",\"zeta\"].",
+      "why": "ArticleDTO.map calls .map(...).sort() on the tag names.",
+      "severity": "contract-breaking"
+    },
+    {
+      "id": "Q07",
+      "route": "R05,R07,R08,R09,R11,R12",
+      "behavior": "The article JSON key order is tagList, title, slug, description, body, author, favorited, favoritesCount, createdAt, updatedAt. tagList comes first.",
+      "why": "tagList is the only ArticleDTO property with a class initializer, so it is the first property created.",
+      "severity": "contract-breaking"
+    },
+    {
+      "id": "Q08",
+      "route": "R01,R02,R03,R04",
+      "behavior": "The user JSON key order is username, email, bio, image, token. The class declares email first.",
+      "why": "The properties are created on first assignment, and UserDTO.map assigns username first.",
+      "severity": "contract-breaking"
+    },
+    {
+      "id": "Q09",
+      "route": "R05,R06",
+      "behavior": "limit defaults to 20 and is clamped to a maximum of 20. limit=100 returns 20 articles. limit=0 returns 0 articles.",
+      "why": "ArticlesService.limit returns Math.min(query.limit ?? 20, 20).",
+      "severity": "contract-breaking"
+    },
+    {
+      "id": "Q10",
+      "route": "R05,R06",
+      "behavior": "articlesCount is the total number of articles matching the filters, not the number returned in this page. With 27 articles and limit=5 the response carries articlesCount 27 and 5 articles.",
+      "why": "A separate count query runs in the same transaction.",
+      "severity": "contract-breaking"
+    },
+    {
+      "id": "Q11",
+      "route": "R05",
+      "behavior": "The author and favorited query filters match on a SUBSTRING of the username. The tag filter is an EXACT match.",
+      "why": "author uses contains, favorited uses a nested contains, tag uses equality.",
+      "severity": "contract-breaking"
+    },
+    {
+      "id": "Q12",
+      "route": "R05,R13,R19",
+      "behavior": "Articles and comments are ordered by id descending. Tags are ordered by name ascending.",
+      "why": "orderBy id desc for articles and comments, orderBy name asc for tags.",
+      "severity": "contract-breaking"
+    },
+    {
+      "id": "Q13",
+      "route": "R01,R02,R04,R08,R09,R14",
+      "behavior": "REQUEST VALIDATION NEVER RUNS. Registering with email 'not-an-email' and password 'x' succeeds with 200. The class-validator decorators on the nested DTOs are never evaluated.",
+      "why": "The envelope DTOs (NewUserRequest, NewArticleRequest, and so on) declare their inner property without @ValidateNested, and the global ValidationPipe validates only decorated properties of the root object.",
+      "severity": "contract-breaking",
+      "note": "This is the single most important quirk. The target must either reproduce it or change the contract deliberately. See specs/api/contract.md decision D-2."
+    },
+    {
+      "id": "Q14",
+      "route": "R01,R02,R08,R14",
+      "behavior": "A request missing its required top-level key returns 500 with the body {\"statusCode\":500,\"message\":\"Internal server error\"}. This includes an empty body and a body of {}.",
+      "why": "The handler dereferences the missing key and the TypeError reaches the default exception handler.",
+      "severity": "contract-breaking"
+    },
+    {
+      "id": "Q15",
+      "route": "R08",
+      "behavior": "Creating an article without tagList returns 500. The article payload is {article:{title,description,body,tagList}} and tagList is mandatory in practice even though the DTO declares a default of [].",
+      "why": "The nested DTO is never instantiated, so the class default never applies, and the service iterates an undefined value.",
+      "severity": "contract-breaking"
+    },
+    {
+      "id": "Q16",
+      "route": "R01",
+      "behavior": "A unique constraint violation returns 500 with the body {\"statusCode\":500,\"code\":\"P2002\",\"error\":\"Internal Server Error\",\"message\":\"<Prisma text>\"}.",
+      "why": "The not-found filter catches every known Prisma error but re-throws anything that is not P2025, and the default handler renders it.",
+      "severity": "contract-breaking"
+    },
+    {
+      "id": "Q17",
+      "route": "R07,R13,R16",
+      "behavior": "The 404 body leaks the raw Prisma error, which contains an ABSOLUTE FILESYSTEM PATH and a SOURCE-CODE SNIPPET with line numbers.",
+      "why": "The EntityNotFoundFilter sends exception.message verbatim.",
+      "severity": "information-disclosure",
+      "note": "This is both a contract quirk and a security finding. The regression suite must normalize the path and snippet. The security reviewer must decide whether to keep the leak."
+    },
+    {
+      "id": "Q18",
+      "route": "R03,R04,R05,R06,R07,R08,R09,R10,R11,R12,R13,R14,R15,R16,R17,R18",
+      "behavior": "The auth scheme match is CASE-INSENSITIVE. 'Authorization: token <jwt>' authenticates. 'Authorization: Bearer <jwt>' does not.",
+      "why": "passport-jwt's fromAuthHeaderWithScheme compares the scheme case-insensitively.",
+      "severity": "contract-breaking"
+    },
+    {
+      "id": "Q19",
+      "route": "R11,R12,R17,R18",
+      "behavior": "Favoriting an already-favorited article, unfavoriting a non-favorited one, following an already-followed user, and unfollowing a not-followed user all return 200 with the unchanged state.",
+      "why": "The services short-circuit when the relation already exists or already does not.",
+      "severity": "contract-breaking"
+    },
+    {
+      "id": "Q20",
+      "route": "R07,R13,R16",
+      "behavior": "The 404 message text is machine-specific because it contains an absolute path and a source snippet. It cannot be compared byte-for-byte across machines.",
+      "why": "Same root cause as Q17.",
+      "severity": "testability",
+      "note": "Golden snapshots must normalize this message to a stable token before comparison."
+    },
+    {
+      "id": "Q21",
+      "route": "R04",
+      "behavior": "PUT /api/user returns a NEW token. After a username change the token payload carries the new username.",
+      "why": "The token is minted from the updated user on every user response.",
+      "severity": "contract-breaking"
+    },
+    {
+      "id": "Q22",
+      "route": "R02",
+      "behavior": "Logging in with an unknown email returns 401, identical to a wrong password. The response does not distinguish the two.",
+      "why": "validateUser returns null for both cases and the local guard raises Unauthorized.",
+      "severity": "contract-breaking"
+    }
+  ],
+  "domainErrorMessages": {
+    "This email is already used": ["R01", "R04"],
+    "Article with same title already exist": ["R08"],
+    "You cannot edit article from other authors": ["R09", "R10"],
+    "Cannot follow yourself": ["R17"],
+    "Comment not found": ["R15"],
+    "You cannot delete comment of different user": ["R15"]
+  }
+}
